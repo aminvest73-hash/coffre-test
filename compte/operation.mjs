@@ -290,6 +290,20 @@ export function totalJoueur(lecture) {
 //           des comptes fixes (adresse exacte) ; `arguments` : des arguments de taille fixe, à valeur exacte ou
 //           bornée ({ place, taille, min, max } : un entier non signé petit-boutiste de 1, 2, 4 ou 8 octets ;
 //           { place, octets } : des octets exacts) ; `fois` : [min, max] répétitions à la suite (une fois si absent).
+//           `forme`, à la place de `arguments` : TOUTES les données de l'instruction, exactement, octet pour octet,
+//           écrites comme une suite de morceaux (un à seize) :
+//             { octets: 'hex' }        des octets exacts (un à 256) ; le premier morceau est toujours de ce genre, et
+//                                      il commence par `debut` ;
+//             { chaine: [ … ] }        une chaîne au format Borsh (sa longueur en octets sur quatre octets
+//                                      petit-boutistes, puis son texte) qui vaut EXACTEMENT la suite de ses parties :
+//                                      des textes fixes (caractères imprimables de l'ASCII, 1 à 200), et
+//                                      { compte: place } : l'adresse en base58 du compte de CETTE instruction à
+//                                      cette place (sous le nombre minimal de comptes). Une à huit parties.
+//           La lecture recalcule les octets attendus à partir de la fiche et des comptes de l'instruction lue, et
+//           compare toutes les données : aucune zone libre. Exemple : l'adresse des données d'un objet créé, qui
+//           contient l'adresse de l'objet neuf (« https://…/<adresse de l'objet>.json »). `donnees` reste obligatoire
+//           et doit couvrir toutes les longueurs que la forme peut donner (une adresse en base58 fait de 32 à 44
+//           caractères).
 //           Toute autre place est un compte « libre » : il ne peut être ni le joueur, ni un signataire, ni un compte
 //           fixe de cette instruction, ni la trésorerie d'un envoi déclaré : pas d'alias entre les rôles.
 // Les instructions du budget de calcul sont admises partout, comme dans la lecture commune (une limite et un prix au
@@ -331,6 +345,7 @@ export const REFUS_GABARIT = Object.freeze([
   'InstructionManquante',     // le message finit avant le gabarit
   'DonneesRefusees',          // les données d'une instruction déclarée n'ont pas la longueur permise
   'ArgumentRefuse',           // un argument déclaré n'a pas la valeur permise
+  'FormeRefusee',             // les données d'une instruction déclarée par sa forme ne sont pas, octet pour octet, celles attendues
   'ComptesRefuses',           // une instruction déclarée n'a pas le nombre de comptes permis
   'CompteFixeRefuse',         // un compte fixe du gabarit n'est pas à sa place
   'PlafondDepasse',           // un transfert de SOL déclaré dépasse son plafond
@@ -342,6 +357,9 @@ export const VERSION_MAX = 999999;
 const TEXTE_OPERATION = /^[\p{L}\p{N}]([\p{L}\p{N} «»()'’,.:!?%+-]{0,58}[\p{L}\p{N}»).!?%])?$/u;
 const HEX_DEBUT = /^([0-9a-f]{2}){1,16}$/;
 const HEX_OCTETS = /^([0-9a-f]{2}){1,64}$/;
+const HEX_MORCEAU = /^([0-9a-f]{2}){1,256}$/;
+const TEXTE_CHAINE = /^[\x20-\x7e]{1,200}$/;   // une partie fixe d'une chaîne : de l'ASCII imprimable, rien d'autre
+const BASE58_MIN = 32, BASE58_MAX = 44;           // la longueur en base58 d'une adresse de 32 octets
 const LAMPORTS = /^[1-9][0-9]{0,19}$/;
 const ENTIER = /^(0|[1-9][0-9]{0,19})$/;
 const U64_MAX = 18446744073709551615n;
@@ -435,7 +453,7 @@ export function validerFiche(fiche) {
         return Object.freeze({ genre: 'envoi', vers, max: lamports(ins.max, la) });
       }
       if (ins.genre !== 'programme') non(la + ' : genre');
-      champs(ins, ['genre', 'programme', 'debut', 'donnees', 'comptes', 'joueur'], ['studio', 'neufs', 'fixes', 'arguments', 'fois'], la);
+      champs(ins, ['genre', 'programme', 'debut', 'donnees', 'comptes', 'joueur'], ['studio', 'neufs', 'fixes', 'arguments', 'fois', 'forme'], la);
       if (typeof ins.programme !== 'string' || !programmes.includes(ins.programme)) non(la + ' : programme non declare dans la fiche');
       if (typeof ins.debut !== 'string' || !HEX_DEBUT.test(ins.debut)) non(la + ' : debut (hexadecimal, un a seize octets)');
       const donnees = bornes(ins.donnees, ins.debut.length / 2, TAILLE_TRANSACTION, la + '.donnees');
@@ -485,8 +503,39 @@ export function validerFiche(fiche) {
         }
       }
       const fois = ins.fois === undefined ? Object.freeze([1, 1]) : bornes(ins.fois, 1, 16, la + '.fois');
+      // La forme exacte de toutes les données : elle remplace les arguments (elle fixe déjà chaque octet).
+      let forme = null;
+      if (ins.forme !== undefined) {
+        if (ins.arguments !== undefined) non(la + ' : forme et arguments ensemble (la forme fixe deja chaque octet)');
+        if (!Array.isArray(ins.forme) || ins.forme.length < 1 || ins.forme.length > 16) non(la + ' : forme (un a seize morceaux)');
+        let fixe = 0, adresses = 0;
+        forme = Object.freeze(ins.forme.map((morceau, j) => {
+          const ici = la + '.forme[' + j + ']';
+          if (!objetSimple(morceau) || Object.keys(morceau).length !== 1) non(ici + ' : un morceau a un seul champ, octets ou chaine');
+          if (propre(morceau, 'octets')) {
+            if (typeof morceau.octets !== 'string' || !HEX_MORCEAU.test(morceau.octets)) non(ici + ' : octets (hexadecimal, un a 256 octets)');
+            fixe += morceau.octets.length / 2;
+            return Object.freeze({ octets: morceau.octets });
+          }
+          if (!propre(morceau, 'chaine') || !Array.isArray(morceau.chaine) || morceau.chaine.length < 1 || morceau.chaine.length > 8) non(ici + ' : chaine (une a huit parties)');
+          fixe += 4;
+          return Object.freeze({ chaine: Object.freeze(morceau.chaine.map((partie, k) => {
+            if (typeof partie === 'string') {
+              if (!TEXTE_CHAINE.test(partie)) non(ici + '.chaine[' + k + '] : texte (ASCII imprimable, 1 a 200 caracteres)');
+              fixe += partie.length;
+              return partie;
+            }
+            if (!objetSimple(partie) || Object.keys(partie).join() !== 'compte' || !Number.isSafeInteger(partie.compte) || partie.compte < 0 || partie.compte >= comptes[0]) non(ici + '.chaine[' + k + '] : compte (une place sous le nombre minimal de comptes)');
+            adresses++;
+            return Object.freeze({ compte: partie.compte });
+          })) });
+        }));
+        if (forme[0].octets === undefined || !forme[0].octets.startsWith(ins.debut)) non(la + ' : forme (le premier morceau est des octets, et commence par le debut)');
+        // Toutes les longueurs que la forme peut donner doivent être admises par `donnees` : sinon la fiche se contredit.
+        if (donnees[0] > fixe + BASE58_MIN * adresses || donnees[1] < fixe + BASE58_MAX * adresses) non(la + ' : donnees ne couvre pas toutes les longueurs de la forme (' + (fixe + BASE58_MIN * adresses) + ' a ' + (fixe + BASE58_MAX * adresses) + ')');
+      }
       return Object.freeze({ genre: 'programme', programme: ins.programme, debut: ins.debut, donnees, comptes, joueur: Object.freeze(joueur), studio: Object.freeze(studio),
-        neufs: Object.freeze(places), fixes: Object.freeze(fixes), arguments: Object.freeze(args), fois });
+        neufs: Object.freeze(places), fixes: Object.freeze(fixes), arguments: Object.freeze(args), fois, ...(forme ? { forme } : {}) });
     });
     // Des signataires neufs ne sont admis que si une instruction leur donne une place.
     if (neufs[1] > 0 && !instructions.some((x) => x.genre === 'programme' && x.neufs.length)) non(ou + ' : des signataires neufs admis, mais aucune place pour eux');
@@ -494,6 +543,21 @@ export function validerFiche(fiche) {
   }
   return Object.freeze({ v: 1, version: fiche.version, reseau: fiche.reseau, envoiLibre: fiche.envoiLibre === true, programmes: Object.freeze(programmes), signataires: Object.freeze(signataires), operations: Object.freeze(operations) });
 }
+
+// Les données qu'une forme exacte donne, pour des comptes donnés (`adresseA(place)` : l'adresse en base58 du compte à
+// cette place de l'instruction). Les parties d'une chaîne sont de l'ASCII : un caractère, un octet.
+function donneesDeForme(forme, adresseA) {
+  const o = [];
+  for (const morceau of forme) {
+    if (morceau.octets !== undefined) { for (let k = 0; k < morceau.octets.length; k += 2) o.push(parseInt(morceau.octets.slice(k, k + 2), 16)); continue; }
+    const texte = morceau.chaine.map((partie) => (typeof partie === 'string' ? partie : adresseA(partie.compte))).join('');
+    const n = texte.length;
+    o.push(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255);
+    for (let k = 0; k < n; k++) o.push(texte.charCodeAt(k));
+  }
+  return Uint8Array.from(o);
+}
+const memesOctets = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
 
 // lireParGabarit(message, { wallet, fiche, operation, version, jeu })
 // `message` : les octets du message (pas la transaction). `fiche` : la fiche du jeu (validée ici, à chaque lecture).
@@ -591,6 +655,8 @@ export function lireParGabarit(octets, options) {
         if (v < BigInt(a.min) || v > BigInt(a.max)) refuser('ArgumentRefuse');
       }
       if (comptes.length < m.comptes[0] || comptes.length > m.comptes[1]) refuser('ComptesRefuses');
+      // La forme exacte : les octets attendus, recalculés avec les comptes de CETTE instruction, puis comparés en entier.
+      if (m.forme && !memesOctets(d, donneesDeForme(m.forme, (q) => cles[comptes[q]]))) refuser('FormeRefusee');
       const fixes = Object.values(m.fixes);
       for (let q = 0; q < comptes.length; q++) {
         const k = comptes[q];

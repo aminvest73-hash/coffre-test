@@ -608,7 +608,7 @@ function montrerOperationDuJeu(d, lecture) {
   const fraisMax = String(BigInt(lecture.frais.base) + BigInt(lecture.frais.prioriteMax));
   ecrire('op-frais', lecture.joueurPaie ? t('op_frais_joueur', { montant: sol(fraisMax) }) : t('op_frais_jeu'));
   ecrire('op-total', '');
-  // Même en lecture seule, le wallet signe : le programme du jeu peut agir sur ses jetons et ses objets avec cette
+  // Même en lecture seule, le wallet signe : les programmes appelés par l'opération peuvent agir sur ses jetons et ses objets avec cette
   // signature. La page ne le lit pas, elle le dit.
   ecrire('op-limite', t(lecture.walletInscriptible ? 'op_limite_ecriture' : 'op_limite_lecture'));
   $('op-limite').hidden = false;

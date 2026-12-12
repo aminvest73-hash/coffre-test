@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://coffre-serveur-test.aminvest73.workers.dev; worker-src 'none'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- Aucune traduction automatique du navigateur : elle enverrait la clé privée et les 12 mots à son service de
+     traduction, et pourrait remplacer les 12 mots à l'écran par leur traduction (relecture de Fable, 02/12/2026).
+     La page a ses propres langues (le bouton FR / EN). -->
+<meta name="google" content="notranslate">
+<meta name="theme-color" content="#f3f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
+<title></title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Aucun texte pour le joueur n'est écrit ici : la page les pose elle-même, en français ou en anglais (textes.mjs).
+     Seul le relevé d'essai, tout en bas, reste écrit en français. -->
+<main>
+  <header class="entete">
+    <!-- Le signe du service : un W au néon sur une tuile sombre, les mêmes couleurs dans les deux modes. Dessiné ici,
+         rien n'est chargé d'ailleurs ; aucun mot dedans (le nom de la marque est écrit à côté, par la page). -->
+    <svg class="marque" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="marque-degrade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff2d95"/><stop offset="1" stop-color="#ffb000"/></linearGradient>
+        <filter id="marque-lueur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.3" result="flou"/><feMerge><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect class="porte" x="2" y="2" width="36" height="36" rx="9"/>
+      <path class="w" d="M8.5 12.5 L13.8 27.5 L20 14.5 L26.2 27.5 L31.5 12.5" stroke="url(#marque-degrade)" filter="url(#marque-lueur)"/>
+    </svg>
+    <!-- Le nom de la marque qui exploite cette page, quand ses réglages le donnent (l'option « marque » de
+         assembler.mjs) : un texte écrit par la page, jamais une image. -->
+    <div class="titres">
+      <span class="nom-marque" id="t-marque" hidden></span>
+      <h1 id="t-titre"></h1>
+    </div>
+    <div class="langue" role="group" id="z-langue">
+      <button type="button" id="b-langue-fr"></button><button type="button" id="b-langue-en"></button>
+    </div>
+  </header>
+  <p class="muted essai-note" id="t-essai"></p>
+  <div class="status ko" id="blocage" hidden></div>
+  <!-- Ouverte par le kit d'un jeu : un écran d'attente neutre, aux couleurs de Walipo, jusqu'à la demande du jeu. -->
+  <section class="card" id="v-attente" hidden><p class="muted" id="t-attente"></p></section>
+
+  <section class="card" id="v-admission" hidden>
+    <h2 id="t-adm-titre"></h2>
+    <p class="muted" id="t-adm-texte"></p>
+    <input id="code-testeur" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="b-code"></button>
+    <div class="status" id="s-admission"></div>
+  </section>
+
+  <!-- Un jeu demande de confirmer un envoi ou une opération. En haut, ce que le joueur doit savoir pour décider : ce qui
+       est demandé (le nom de l'opération, ou « Confirmer un envoi »), ce que cela lui coûte, ce qui sort de son wallet
+       (montant et destinataire, jamais replié), et qui le demande (le site du jeu, toujours écrit). Puis « Confirmer », et
+       « Refuser » en simple lien. Tout le reste est sous « Détails », replié au départ. Rien d'autre n'est proposé pendant
+       ce temps. -->
+  <section class="card jeu" id="v-operation" hidden>
+    <!-- Le logo du jeu qui demande, quand ses réglages en donnent un (l'habillage d'un jeu) : un fichier servi par cette
+         page, posé à côté du titre, et seulement quand sa demande est arrivée. -->
+    <div class="titre-jeu"><img id="op-logo" class="logo-jeu" alt="" width="36" height="36" hidden><h2 id="op-titre"></h2></div>
+    <!-- Ce que coûte une opération du jeu : « Le jeu paie les frais. » quand rien de lisible ne sort du wallet et que le jeu
+         paie les frais, sinon ce qui sort du wallet, montant et destinataire. -->
+    <p class="cout-operation" id="op-cout"></p>
+    <!-- Un envoi ordinaire : ce qui sort du wallet, en grand ; l'adresse entière de chaque destinataire, dessous. -->
+    <div class="envoi" id="op-sorties"></div>
+    <p class="muted detail-envoi" id="op-destinataires"></p>
+    <p class="muted" id="op-frais"></p>
+    <p class="total-envoi" id="op-total"></p>
+    <!-- Qui demande : le site du jeu, toujours à l'écran. -->
+    <p class="site origine-operation" id="op-site"></p>
+    <!-- Une opération reçue sur un appareil qui n'a pas encore ce compte : se connecter d'abord, puis, si la clé qui a
+         répondu n'est pas de cet appareil, l'ajouter ou « Plus tard » ; ensuite la même opération, à confirmer. -->
+    <p class="muted" id="op-appareil-note" hidden></p>
+    <button id="b-op-connecter" hidden></button>
+    <!-- Un autre compte est ouvert dans ce navigateur, et celui que l'opération attend n'y est pas : en changer, au toucher. -->
+    <button id="b-op-changer" hidden></button>
+    <div id="z-op-appareil" hidden>
+      <button id="b-op-ajouter"></button>
+      <button id="b-op-plus-tard" class="second"></button>
+    </div>
+    <!-- Collé à « Confirmer », juste au-dessus : ce qui est confirmé (le nom de l'opération du jeu, et ce qui sort du
+         wallet : montant et destinataire). Une petite fenêtre, un défilement ou un fragment posé par le jeu ne peuvent pas
+         montrer le bouton sans ces lignes. -->
+    <p class="rappel-operation" id="op-rappel" hidden></p>
+    <button id="b-op-confirmer" hidden></button>
+    <button id="b-op-refuser" class="lien" hidden></button>
+    <div class="status" id="s-operation"></div>
+    <button id="b-op-retour" class="second" hidden></button>
+    <!-- « Détails » : replié au départ, et replié de nouveau à chaque demande. Qui demande et quoi,
+         le compte attendu, d'où vient le nom de l'opération, ce qui est lisible dans la demande, ce que la fenêtre a
+         vérifié et ce qu'elle ne lit pas, et quoi faire si la demande n'était pas attendue. -->
+    <details class="plus options details-operation" id="op-details">
+      <summary id="t-op-details"></summary>
+      <p class="muted"><strong id="op-nom"></strong> <span id="op-phrase"></span></p>
+      <!-- Le compte que l'opération attend, en court : il peut être un autre compte de ce navigateur que celui qui est ouvert. -->
+      <p class="muted" id="op-compte" hidden></p>
+      <p class="muted" id="op-declare"></p>
+      <p class="muted faits-operation" id="op-faits"></p>
+      <!-- Pour une opération du programme d'un jeu : ce que la fenêtre a vérifié, et ce qu'elle ne lit pas. -->
+      <p class="muted note-operation" id="op-limite" hidden></p>
+      <p class="muted" id="op-inattendue"></p>
+    </details>
+  </section>
+
+  <!-- Un jeu demande à connecter le joueur : son nom, son site, ce qu'il verra. Quand il n'y a pas encore de compte
+       ici, cette carte et celle de l'accueil, juste en dessous, n'en font qu'une à l'écran. -->
+  <section class="card jeu" id="v-jeu" hidden>
+    <div class="titre-jeu"><img id="jeu-logo" class="logo-jeu" alt="" width="36" height="36" hidden><h2 id="jeu-titre"></h2></div>
+    <p class="site" id="jeu-site"></p>
+    <p class="muted relation" id="jeu-relation" hidden></p>
+    <!-- Le compte que le jeu attend, en court, quand il le nomme : il peut être un autre compte de ce navigateur. -->
+    <p class="muted" id="jeu-compte" hidden></p>
+    <p class="muted" id="jeu-texte"></p>
+    <button id="b-jeu" hidden></button>
+    <!-- Un autre compte est ouvert dans ce navigateur, et celui que le jeu attend n'y est pas : en changer, au toucher. -->
+    <button id="b-jeu-changer" hidden></button>
+    <!-- Un compte est ouvert, et le jeu n'en nomme aucun : en prendre un autre, au toucher. -->
+    <button id="b-jeu-autre-compte" class="second" hidden></button>
+    <!-- La clé de cette copie n'est plus reconnue : confirmer avec un autre appareil (son QR code), puis l'ajouter ici ou non. -->
+    <button id="b-jeu-autre" hidden></button>
+    <!-- « Ajouter cet appareil », demandé par le jeu (`appareil`) : le choix, après la connexion, quand la clé qui a
+         répondu n'est pas de cet appareil. -->
+    <div id="z-jeu-appareil" hidden>
+      <button id="b-jap-ajouter"></button>
+      <button id="b-jap-plus-tard" class="second"></button>
+    </div>
+    <!-- Seulement quand le jeu demande l'adresse e-mail du joueur et qu'elle n'est pas confirmée : il la confirme
+         ici, par une porte ou par un code, ou il refuse. Rien ne part au jeu avant. -->
+    <div id="z-jeu-adresse" hidden>
+      <button id="b-ja-google" class="porte porte-google" hidden><img src="google-g.svg" alt="" width="20" height="20"><span id="t-ja-google"></span></button>
+      <button id="b-ja-discord" class="porte porte-discord" hidden><img src="discord-symbole-blanc.svg" alt="" width="20" height="20"><span id="t-ja-discord"></span></button>
+      <div id="z-ja-email" hidden>
+        <input id="ja-adresse" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <button id="b-ja-code" class="second"></button>
+        <div id="z-ja-code" hidden>
+          <input id="ja-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+          <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-ja-spams"></span></p>
+          <button id="b-ja-valider"></button>
+        </div>
+      </div>
+    </div>
+    <div class="status" id="s-jeu"></div>
+    <button id="b-jeu-retour" class="second" hidden></button>
+    <button id="b-jeu-refus" class="lien" hidden></button>
+    <button id="b-ja-autre-adresse" class="lien" hidden></button>
+    <button id="b-ja-refuser" class="lien" hidden></button>
+  </section>
+
+  <!-- Le chemin unique d'un jeu qui a donné son indice (l'adresse e-mail du compte du jeu, ou « Google ») : une phrase
+       par écran, aucun choix. L'adresse, le code, la clé, puis la fenêtre se ferme. Une inscription demandée par un jeu
+       prend le même chemin, la case de l'adresse vide (et Google en second choix, s'il est allumé). -->
+  <section class="card jeu" id="v-simple" hidden>
+    <div class="titre-jeu"><img id="simple-logo" class="logo-jeu" alt="" width="36" height="36" hidden><h2 id="simple-titre"></h2></div>
+    <p class="muted" id="simple-texte"></p>
+    <div id="z-s-email" hidden>
+      <input id="s-email" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+      <button id="b-s-code"></button>
+    </div>
+    <div id="z-s-code" hidden>
+      <input id="s-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-s-spams"></span></p>
+      <button id="b-s-valider"></button>
+      <button id="b-s-renvoyer" class="lien"></button>
+    </div>
+    <button id="b-s-google" class="porte porte-google" hidden><img src="google-g.svg" alt="" width="20" height="20"><span id="t-s-google"></span></button>
+    <button id="b-s-cle" hidden></button>
+    <div class="status" id="s-simple"></div>
+    <!-- Après « une création de compte est déjà en cours » : « Se connecter », sous « Recommencer » et sa phrase. -->
+    <button id="b-s-connecter" class="second" hidden></button>
+    <button id="b-s-pas-moi" class="lien" hidden></button>
+    <!-- Une inscription demandée par un jeu : « J'ai déjà un compte », en lien, sur le premier écran. -->
+    <button id="b-s-deja" class="lien" hidden></button>
+    <button id="b-s-retour" class="second" hidden></button>
+    <button id="b-s-refus" class="lien" hidden></button>
+    <!-- Une inscription : « Détails », replié au départ. Ce que le jeu recevra et le site qui le demande. -->
+    <details class="plus options details-operation" id="s-details" hidden>
+      <summary id="t-s-details"></summary>
+      <p class="muted" id="s-recevra"></p>
+      <p class="muted" id="s-site"></p>
+    </details>
+  </section>
+
+  <div id="v-accueil" hidden>
+    <section class="card">
+      <button id="b-retour-accueil" class="lien retour" hidden></button>
+      <h2 id="accueil-titre"></h2>
+      <p class="muted" id="p-accueil"></p>
+      <div id="z-portes" hidden>
+        <!-- Les logos sont les fichiers officiels de chaque service, servis par cette page (voir LOGOS.md) : rien n'est chargé d'ailleurs. -->
+        <button id="b-porte-google" class="porte porte-google" hidden><img src="google-g.svg" alt="" width="20" height="20"><span id="t-porte-google"></span></button>
+        <button id="b-porte-discord" class="porte porte-discord" hidden><img src="discord-symbole-blanc.svg" alt="" width="20" height="20"><span id="t-porte-discord"></span></button>
+        <button id="b-porte-email" class="porte porte-neutre" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.5 6.5h17v11h-17z M4 7l8 6.5L20 7"/></svg><span id="t-porte-email"></span></button>
+      </div>
+      <div id="z-identite" hidden>
+        <p class="muted" id="p-identite"></p>
+        <input id="email" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <button id="b-envoyer-code"></button>
+        <div id="z-code" hidden>
+          <input id="code-email" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+          <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-code-spams"></span></p>
+          <button id="b-valider-code"></button>
+        </div>
+      </div>
+      <button id="b-creer"></button>
+      <!-- Seulement quand le jeu qui a ouvert cette fenêtre le propose. Ce bouton ne signe rien et n'appelle aucun
+           wallet : il rend la main au jeu. L'icône est dessinée ici : rien n'est chargé d'ailleurs. -->
+      <button id="b-wallet" class="porte porte-neutre" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a2 2 0 0 1-2-1.5zm0 0A2 2 0 0 1 6 5h11v4"/><circle cx="16.5" cy="14" r="1.3" fill="currentColor"/></svg><span id="t-wallet"></span></button>
+      <p class="muted note" id="p-wallet" hidden></p>
+      <div class="status" id="s-accueil"></div>
+      <button id="b-sinscrire" hidden></button>
+      <button id="b-connecter" class="lien"></button>
+      <button id="b-retrouver" class="lien" hidden></button>
+    </section>
+    <!-- Aucun compte ouvert ici, mais d'autres comptes restent dans ce navigateur : en reprendre un, d'un toucher. -->
+    <section class="card" id="c-comptes" hidden>
+      <h2 id="t-kc-titre"></h2>
+      <ul class="appareils comptes">
+        <li id="kc-ligne-1" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-1"></b></div>
+          <button type="button" class="petit" id="b-kc-1" hidden></button>
+        </li>
+        <li id="kc-ligne-2" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-2"></b></div>
+          <button type="button" class="petit" id="b-kc-2" hidden></button>
+        </li>
+        <li id="kc-ligne-3" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-3"></b></div>
+          <button type="button" class="petit" id="b-kc-3" hidden></button>
+        </li>
+        <li id="kc-ligne-4" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-4"></b></div>
+          <button type="button" class="petit" id="b-kc-4" hidden></button>
+        </li>
+        <li id="kc-ligne-5" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-5"></b></div>
+          <button type="button" class="petit" id="b-kc-5" hidden></button>
+        </li>
+        <li id="kc-ligne-6" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-6"></b></div>
+          <button type="button" class="petit" id="b-kc-6" hidden></button>
+        </li>
+        <li id="kc-ligne-7" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-7"></b></div>
+          <button type="button" class="petit" id="b-kc-7" hidden></button>
+        </li>
+        <li id="kc-ligne-8" hidden>
+          <div class="qui"><b class="adresse" id="kc-nom-8"></b></div>
+          <button type="button" class="petit" id="b-kc-8" hidden></button>
+        </li>
+      </ul>
+    </section>
+    <p class="muted pied" id="a-pied"></p>
+  </div>
+
+  <!-- Retrouver son compte sans appareil, en trois étapes : l'adresse e-mail et son code, les 12 mots, le nouvel appareil. -->
+  <section class="card" id="v-retrouver" hidden>
+    <div class="pas" aria-hidden="true"><i id="r-pas-1"></i><i id="r-pas-2"></i><i id="r-pas-3"></i></div>
+    <p class="muted etape" id="r-etape"></p>
+    <div id="r-email">
+      <h2 id="t-r-email-titre"></h2>
+      <p class="muted" id="t-r-email-texte"></p>
+      <div id="r-z-adresse">
+        <input id="r-adresse" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <button id="b-r-code"></button>
+      </div>
+      <input id="r-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" hidden>
+      <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-r-spams"></span></p>
+      <button id="b-r-valider" hidden></button>
+      <p class="muted note" id="t-r-meme-compte"></p>
+    </div>
+    <div id="r-mots" hidden>
+      <h2 id="t-r-mots-titre"></h2>
+      <p id="t-r-mots-lesquels"></p>
+      <p class="muted" id="t-r-mots-texte"></p>
+      <p class="mots-langue" id="r-mots-langue"></p>
+      <div class="saisie">
+        <input id="r-mot-1" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="1">
+        <input id="r-mot-2" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="2">
+        <input id="r-mot-3" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="3">
+        <input id="r-mot-4" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="4">
+        <input id="r-mot-5" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="5">
+        <input id="r-mot-6" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="6">
+        <input id="r-mot-7" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="7">
+        <input id="r-mot-8" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="8">
+        <input id="r-mot-9" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="9">
+        <input id="r-mot-10" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="10">
+        <input id="r-mot-11" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="11">
+        <input id="r-mot-12" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="12">
+      </div>
+      <button id="b-r-retrouver"></button>
+      <button id="b-r-aide" class="lien"></button>
+    </div>
+    <div id="r-garder" hidden>
+      <h2 id="t-r-garder-titre"></h2>
+      <p class="muted" id="t-r-adresse"></p>
+      <p class="adresse" id="r-wallet"></p>
+      <p id="t-r-garder-texte"></p>
+      <p class="fort" id="t-r-portee"></p>
+      <p class="muted" id="t-r-ancien"></p>
+      <button id="b-r-garder"></button>
+    </div>
+    <div class="status" id="s-retrouver"></div>
+    <p class="muted note" id="r-suite"></p>
+    <button id="b-r-annuler" class="lien"></button>
+  </section>
+
+  <!-- Le compte est sur cet appareil : son wallet, sa protection, et, quand il le faut, l'ajout de cet appareil.
+       Le reste est sous « Plus d'options ». -->
+  <div id="v-coffre" hidden>
+    <section class="card">
+      <h2 id="t-c-titre"></h2>
+      <p class="muted etiquette" id="t-c-adresse"></p>
+      <div class="puce"><span class="adresse" id="adresse-courte"></span><button type="button" id="b-copier-adresse" class="petit"></button></div>
+      <div class="status" id="garde"></div>
+      <button id="b-doublon" hidden></button>
+      <button id="b-renvoyer" hidden></button>
+      <!-- Une création en cours : « J'ai déjà un compte : me connecter » ; son envoi refusé : les deux chemins. -->
+      <button id="b-cle-creation" hidden></button>
+      <button id="b-recommencer-inscription" class="second" hidden></button>
+      <button id="b-deja-creation" class="lien" hidden></button>
+      <div class="status" id="s-coffre"></div>
+      <!-- Un rappel discret, gardé sur cet appareil seulement : la clé de ce wallet a été sortie d'ici, tel jour. -->
+      <p class="muted note-sortie" id="c-sortie" hidden></p>
+    </section>
+    <!-- Juste après avoir retrouvé son compte sur un nouvel appareil : l'ancien y entre toujours. -->
+    <section class="card" id="c-ancien" hidden>
+      <h2 id="t-an-titre"></h2>
+      <p class="muted" id="an-texte"></p>
+      <button id="b-ancien"></button>
+      <p class="muted note" id="t-an-plus-tard"></p>
+    </section>
+    <section class="card" id="c-protection">
+      <h2 id="t-s-titre"></h2>
+      <p class="muted" id="secours"></p>
+      <button id="b-mission"></button>
+      <button id="b-adresses" class="second" hidden></button>
+    </section>
+    <section class="card" id="c-appareil" hidden>
+      <h2 id="t-ap-titre"></h2>
+      <p class="muted" id="appareil"></p>
+      <button id="b-ajouter" class="second" hidden></button>
+      <div class="status" id="s-appareil"></div>
+    </section>
+    <details class="plus options" id="c-plus">
+      <summary id="t-c-plus"></summary>
+      <p class="muted" id="t-c-adresse-entiere"></p>
+      <p class="adresse" id="adresse"></p>
+      <button id="b-appareils" class="second" hidden></button>
+      <button id="b-reconnecter" class="second"></button>
+      <button id="b-ouvrir" class="second"></button>
+      <!-- Sortir la clé du wallet : jamais proposé dans une fenêtre ouverte par un autre site ; la page dit alors
+           seulement comment y venir. -->
+      <button id="b-sortie" class="second" hidden></button>
+      <p class="muted note" id="t-x-ailleurs" hidden></p>
+      <button id="b-oublier" class="second"></button>
+      <!-- Plusieurs comptes dans ce navigateur : la liste (quand il y en a plus d'un), et « Ajouter un compte ». -->
+      <div id="z-comptes" hidden>
+        <p class="muted" id="t-k-titre"></p>
+        <ul class="appareils comptes">
+        <li id="k-ligne-1" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-1"></b></div>
+          <span class="ici" id="k-actif-1" hidden></span>
+          <button type="button" class="petit" id="b-k-1" hidden></button>
+        </li>
+        <li id="k-ligne-2" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-2"></b></div>
+          <span class="ici" id="k-actif-2" hidden></span>
+          <button type="button" class="petit" id="b-k-2" hidden></button>
+        </li>
+        <li id="k-ligne-3" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-3"></b></div>
+          <span class="ici" id="k-actif-3" hidden></span>
+          <button type="button" class="petit" id="b-k-3" hidden></button>
+        </li>
+        <li id="k-ligne-4" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-4"></b></div>
+          <span class="ici" id="k-actif-4" hidden></span>
+          <button type="button" class="petit" id="b-k-4" hidden></button>
+        </li>
+        <li id="k-ligne-5" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-5"></b></div>
+          <span class="ici" id="k-actif-5" hidden></span>
+          <button type="button" class="petit" id="b-k-5" hidden></button>
+        </li>
+        <li id="k-ligne-6" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-6"></b></div>
+          <span class="ici" id="k-actif-6" hidden></span>
+          <button type="button" class="petit" id="b-k-6" hidden></button>
+        </li>
+        <li id="k-ligne-7" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-7"></b></div>
+          <span class="ici" id="k-actif-7" hidden></span>
+          <button type="button" class="petit" id="b-k-7" hidden></button>
+        </li>
+        <li id="k-ligne-8" hidden>
+          <div class="qui"><b class="adresse" id="k-nom-8"></b></div>
+          <span class="ici" id="k-actif-8" hidden></span>
+          <button type="button" class="petit" id="b-k-8" hidden></button>
+        </li>
+        </ul>
+      </div>
+      <button id="b-ajouter-compte" class="second" hidden></button>
+      <div class="status" id="s-plus"></div>
+    </details>
+  </div>
+
+  <!-- Sortir la clé du wallet, pour l'ouvrir dans une autre application : d'abord à quoi cela sert et l'avertissement,
+       que le joueur a le temps de lire ; puis un geste de son appareil ; puis la clé, cachée tant qu'il ne demande pas
+       à la voir. Jamais pendant la demande d'un jeu, ni dans une fenêtre ouverte par un autre site (SORTIE-CLE.md). -->
+  <section class="card" id="v-sortie" hidden>
+    <div id="x-avant">
+      <h2 id="t-x-titre"></h2>
+      <!-- Le wallet dont la clé va sortir : en court, puis en entier, avant tout geste. -->
+      <p class="muted etiquette" id="t-x-wallet"></p>
+      <div class="puce"><span class="adresse" id="x-adresse-courte"></span></div>
+      <p class="muted adresse adresse-entiere" id="x-adresse"></p>
+      <p id="t-x-quoi"></p>
+      <p class="muted" id="t-x-compte"></p>
+      <div class="alerte">
+        <p class="fort" id="t-x-personne"></p>
+        <p id="t-x-vider"></p>
+        <p id="t-x-hors"></p>
+      </div>
+      <button id="b-x-sortir" disabled></button>
+    </div>
+    <div id="x-cle" hidden>
+      <h2 id="t-x-pret-titre"></h2>
+      <p id="t-x-pret-texte"></p>
+      <p class="adresse cle" id="x-valeur" hidden></p>
+      <button id="b-x-copier"></button>
+      <button id="b-x-afficher" class="second"></button>
+      <p class="muted aide-cle" id="t-x-importer"></p>
+      <p class="muted note" id="t-x-delai"></p>
+      <button id="b-x-fini" class="second"></button>
+    </div>
+    <div class="status" id="s-sortie"></div>
+    <button id="b-x-annuler" class="lien"></button>
+  </section>
+
+  <!-- Mes clés d'accès : une ligne par clé qui peut entrer dans ce compte ; retirer celles dont on ne veut plus. -->
+  <section class="card" id="v-appareils" hidden>
+    <h2 id="t-d-titre"></h2>
+    <p id="t-d-texte"></p>
+    <div class="status" id="d-attente" hidden></div>
+    <button id="b-d-terminer" hidden></button>
+    <ul class="appareils">
+      <li id="d-ligne-1" hidden>
+        <div class="qui"><b id="d-nom-1"></b><span class="muted" id="d-date-1"></span><span class="muted" id="d-sync-1"></span></div>
+        <span class="ici" id="d-ici-1" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-1" hidden></button>
+      </li>
+      <li id="d-ligne-2" hidden>
+        <div class="qui"><b id="d-nom-2"></b><span class="muted" id="d-date-2"></span><span class="muted" id="d-sync-2"></span></div>
+        <span class="ici" id="d-ici-2" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-2" hidden></button>
+      </li>
+      <li id="d-ligne-3" hidden>
+        <div class="qui"><b id="d-nom-3"></b><span class="muted" id="d-date-3"></span><span class="muted" id="d-sync-3"></span></div>
+        <span class="ici" id="d-ici-3" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-3" hidden></button>
+      </li>
+      <li id="d-ligne-4" hidden>
+        <div class="qui"><b id="d-nom-4"></b><span class="muted" id="d-date-4"></span><span class="muted" id="d-sync-4"></span></div>
+        <span class="ici" id="d-ici-4" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-4" hidden></button>
+      </li>
+      <li id="d-ligne-5" hidden>
+        <div class="qui"><b id="d-nom-5"></b><span class="muted" id="d-date-5"></span><span class="muted" id="d-sync-5"></span></div>
+        <span class="ici" id="d-ici-5" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-5" hidden></button>
+      </li>
+      <li id="d-ligne-6" hidden>
+        <div class="qui"><b id="d-nom-6"></b><span class="muted" id="d-date-6"></span><span class="muted" id="d-sync-6"></span></div>
+        <span class="ici" id="d-ici-6" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-6" hidden></button>
+      </li>
+      <li id="d-ligne-7" hidden>
+        <div class="qui"><b id="d-nom-7"></b><span class="muted" id="d-date-7"></span><span class="muted" id="d-sync-7"></span></div>
+        <span class="ici" id="d-ici-7" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-7" hidden></button>
+      </li>
+      <li id="d-ligne-8" hidden>
+        <div class="qui"><b id="d-nom-8"></b><span class="muted" id="d-date-8"></span><span class="muted" id="d-sync-8"></span></div>
+        <span class="ici" id="d-ici-8" hidden></span>
+        <button type="button" class="petit" id="b-d-retirer-8" hidden></button>
+      </li>
+    </ul>
+    <div class="status" id="s-appareils"></div>
+    <button id="b-d-annuler" class="lien" hidden></button>
+    <p class="muted note" id="t-d-note"></p>
+    <button id="b-d-actualiser" class="lien"></button>
+    <button id="b-d-fermer" class="lien"></button>
+  </section>
+
+  <section class="card" id="v-adresses" hidden>
+    <h2 id="t-ad-titre"></h2>
+    <div id="a-liste">
+      <p id="t-ad-texte"></p>
+      <p class="muted" id="t-ad-note"></p>
+      <div class="status" id="a-attente" hidden></div>
+      <button id="b-a-terminer" hidden></button>
+      <div class="status" id="a-rang-1"></div>
+      <button id="b-a-changer-1" class="second"></button>
+      <div class="status" id="a-rang-2"></div>
+      <button id="b-a-regler-2" class="second"></button>
+      <button id="b-a-retirer-2" class="second" hidden></button>
+    </div>
+    <div id="a-saisie" hidden>
+      <p id="a-titre"></p>
+      <div id="a-z-adresse">
+        <input id="a-adresse" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <button id="b-a-code"></button>
+        <input id="a-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" hidden>
+        <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-a-spams"></span></p>
+      </div>
+      <button id="b-a-enregistrer" hidden></button>
+      <button id="b-a-retour" class="second"></button>
+    </div>
+    <div class="status" id="s-adresses"></div>
+    <button id="b-a-fermer" class="lien"></button>
+  </section>
+
+  <!-- Protéger son compte : voir les 12 mots, les remettre dans l'ordre, puis donner une adresse e-mail. -->
+  <section class="card" id="v-mission" hidden>
+    <div id="m-progres" hidden>
+      <div class="pas" aria-hidden="true"><i id="m-pas-1"></i><i id="m-pas-2"></i><i id="m-pas-3"></i></div>
+      <p class="muted etape" id="m-etape"></p>
+    </div>
+    <div id="m-intro">
+      <h2 id="t-m-titre"></h2>
+      <p id="t-m-intro"></p>
+      <p class="muted" id="t-m-seul"></p>
+      <details class="plus">
+        <summary id="t-m-pourquoi-titre"></summary>
+        <p class="muted" id="t-m-pourquoi"></p>
+      </details>
+      <button id="b-m-voir"></button>
+    </div>
+    <div id="m-mots" hidden>
+      <h2 id="t-m-mots-titre"></h2>
+      <p class="muted" id="t-m-mots-texte"></p>
+      <p class="muted" id="t-m-mots-seuls"></p>
+      <!-- Dans quelle langue sont ces mots (celle de la liste du compte, pas forcément celle de la page) : le joueur la
+           note avec eux, et la page ne se traduit pas (relecture de Fable du 02/12/2026, défaut 10). -->
+      <p class="mots-langue" id="m-mots-langue"></p>
+      <ol class="mots">
+        <li><span>1</span><b id="m-mot-1"></b></li>
+        <li><span>2</span><b id="m-mot-2"></b></li>
+        <li><span>3</span><b id="m-mot-3"></b></li>
+        <li><span>4</span><b id="m-mot-4"></b></li>
+        <li><span>5</span><b id="m-mot-5"></b></li>
+        <li><span>6</span><b id="m-mot-6"></b></li>
+        <li><span>7</span><b id="m-mot-7"></b></li>
+        <li><span>8</span><b id="m-mot-8"></b></li>
+        <li><span>9</span><b id="m-mot-9"></b></li>
+        <li><span>10</span><b id="m-mot-10"></b></li>
+        <li><span>11</span><b id="m-mot-11"></b></li>
+        <li><span>12</span><b id="m-mot-12"></b></li>
+      </ol>
+      <button id="b-m-note"></button>
+    </div>
+    <div id="m-cartes" hidden>
+      <h2 id="t-m-cartes-titre"></h2>
+      <p class="muted" id="t-m-cartes-texte"></p>
+      <ol class="mots">
+        <li><span>1</span><b id="m-place-1"></b></li>
+        <li><span>2</span><b id="m-place-2"></b></li>
+        <li><span>3</span><b id="m-place-3"></b></li>
+        <li><span>4</span><b id="m-place-4"></b></li>
+        <li><span>5</span><b id="m-place-5"></b></li>
+        <li><span>6</span><b id="m-place-6"></b></li>
+        <li><span>7</span><b id="m-place-7"></b></li>
+        <li><span>8</span><b id="m-place-8"></b></li>
+        <li><span>9</span><b id="m-place-9"></b></li>
+        <li><span>10</span><b id="m-place-10"></b></li>
+        <li><span>11</span><b id="m-place-11"></b></li>
+        <li><span>12</span><b id="m-place-12"></b></li>
+      </ol>
+      <p class="muted" id="m-avance"></p>
+      <div class="cartes">
+        <button type="button" class="carte" id="m-carte-1"></button>
+        <button type="button" class="carte" id="m-carte-2"></button>
+        <button type="button" class="carte" id="m-carte-3"></button>
+        <button type="button" class="carte" id="m-carte-4"></button>
+        <button type="button" class="carte" id="m-carte-5"></button>
+        <button type="button" class="carte" id="m-carte-6"></button>
+        <button type="button" class="carte" id="m-carte-7"></button>
+        <button type="button" class="carte" id="m-carte-8"></button>
+        <button type="button" class="carte" id="m-carte-9"></button>
+        <button type="button" class="carte" id="m-carte-10"></button>
+        <button type="button" class="carte" id="m-carte-11"></button>
+        <button type="button" class="carte" id="m-carte-12"></button>
+      </div>
+      <button id="b-m-valider" disabled></button>
+      <button id="b-m-retirer" class="second" disabled></button>
+      <button id="b-m-revoir" class="lien"></button>
+    </div>
+    <div id="m-email" hidden>
+      <h2 id="t-m-email-titre"></h2>
+      <p class="bon" id="t-m-email-ok"></p>
+      <p class="muted" id="t-m-email-texte"></p>
+      <div id="m-z-adresse">
+        <input id="m-adresse" type="text" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+        <button id="b-m-code"></button>
+        <input id="m-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" hidden>
+        <p class="note spams"><svg class="panneau" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6 21.4 20H2.6z" fill="url(#marque-degrade)" stroke="url(#marque-degrade)" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.4v4.8" stroke="#140b2a" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.35" fill="#140b2a"/></svg><span id="t-m-spams"></span></p>
+      </div>
+      <button id="b-m-finir" hidden></button>
+    </div>
+    <div class="status" id="s-mission"></div>
+    <button id="b-m-annuler" class="lien"></button>
+  </section>
+
+  <!-- Le relevé d'essai : il sert à ceux qui essaient la page et qui le recopient. Il reste en français, lui et ses lignes. -->
+  <details class="card essai" id="v-resultat">
+    <summary>Pour l'essai : le relevé</summary>
+    <button id="b-copier" class="second">Copier le résultat</button>
+    <textarea id="resultat" readonly></textarea>
+    <div class="status" id="s-resultat"></div>
+  </details>
+
+  <!-- En bas de chaque écran, quand les réglages donnent la marque : qui édite ce service, et trois liens vers ses
+       pages publiques (la présentation, les conditions, la confidentialité). Les adresses sont fixes, posées par la
+       page depuis ses réglages : rien d'un compte ni d'un jeu n'y entre. Elles s'ouvrent dans un autre onglet, qui ne
+       reçoit aucun lien vers cette fenêtre ; celle-ci garde le sien avec le jeu qui l'a ouverte. -->
+  <footer class="fourni" id="z-fourni" hidden>
+    <p id="t-fourni"></p>
+    <p id="t-fourni-jeu" hidden></p>
+    <nav class="liens-fourni">
+      <a id="l-apropos" target="_blank" rel="noopener noreferrer" hidden></a>
+      <a id="l-conditions" target="_blank" rel="noopener noreferrer" hidden></a>
+      <a id="l-confidentialite" target="_blank" rel="noopener noreferrer" hidden></a>
+    </nav>
+  </footer>
+</main>
+<script type="module" src="page.mjs"></script>
+</body>
+</html>
